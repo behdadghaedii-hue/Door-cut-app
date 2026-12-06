@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="fa"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}</style></head><body>
+<title>برگه برش درب</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work tool for a door workshop
+   IDEA the printed cut sheet that goes to the cutting table
+   PICTURE the live sheet: one block per door, ORG / DOOR / FRM, OR / TYPE
+   COLOUR white ground, ink, fire red action, the sheet's blue and orange
+   TYPE Vazirmatn for everything
+   LAYOUT laptop: controls column + sheet; phone: title, file, summary, sheet, sticky save bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#141414,#eceff1);--mute:light-dark(#5c6166,#a3aab0);--line:light-dark(#d8dbde,#33383d);--panel:light-dark(#f4f5f6,#1b1e21);--red:#c62828;--redink:#ffffff;--ok:light-dark(#1d7a35,#5fd07c);--bad:light-dark(#b3261e,#ff8a80);--door:#c8ddf5;--frm:#fdebd3;--type:#e6e6e6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Vazirmatn,Tahoma,sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-block:20px 96px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.15;margin:0 0 4px;font-weight:800;letter-spacing:-.01em}
+.lead{color:var(--mute);margin:0 0 18px;max-width:60ch}
+.grid{display:grid;gap:22px}
+@media(min-width:900px){.grid{grid-template-columns:340px minmax(0,1fr);align-items:start}.side{position:sticky;top:16px}}
+.side{display:grid;gap:14px}
+.pick{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:12px;background:var(--red);color:var(--redink);font-weight:800;font-size:18px;cursor:pointer;border:0;width:100%}
+.pick:focus-within,.pick:hover{filter:brightness(1.08)}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.code{font-size:28px;font-weight:800;line-height:1.2;direction:ltr;text-align:right}
+.meta{color:var(--mute);font-size:14px;margin-top:2px}
+.meta b{color:var(--ink);font-weight:600}
+.check{margin-top:10px;font-weight:800;font-size:15px}
+.check.ok{color:var(--ok)}.check.bad{color:var(--bad)}
+.warn{margin:8px 0 0;padding:0 18px 0 0;color:var(--bad);font-size:14px}
+.status{font-size:14px;color:var(--mute);min-height:1.6em}
+.status.err{color:var(--bad);font-weight:600}
+.save{min-height:52px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:800 17px Vazirmatn,Tahoma,sans-serif;width:100%;cursor:pointer}
+.save:disabled{opacity:.45;cursor:default}
+.save.alt{background:var(--red);border-color:var(--red);color:#fff;margin-top:8px}
+.fname{font-size:13px;color:var(--mute);direction:ltr;text-align:right;overflow-wrap:anywhere}
+details.card summary{cursor:pointer;font-weight:800}
+.rules{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:12px;font-size:14px}
+.rules span{color:var(--mute);text-align:center}
+.rules input,.edit input{font:600 16px Vazirmatn,Tahoma,sans-serif;width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center;direction:ltr}
+.row2{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.ghost{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:8px 12px;font:600 14px Vazirmatn,Tahoma,sans-serif;cursor:pointer}
+.sample{font-size:13px;color:var(--mute);margin:0 0 8px}
+.paper{background:#fff;color:#000;border:1px solid var(--line);border-radius:10px;padding:14px;direction:ltr;font-family:Helvetica,Arial,sans-serif}
+.blocks{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.col{display:grid;gap:8px;align-content:start}
+.col:empty{display:none}
+.pgh{grid-column:1/-1;font-weight:800;font-size:13px;border-bottom:1px solid #999;padding-top:6px}
+@media(min-width:560px){.blocks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.col:empty{display:grid}}
+.blk{display:grid;grid-template-columns:15% 1fr 1fr 16%;border:2px solid #000;cursor:pointer;background:#fff;text-align:center;font-variant-numeric:tabular-nums}
+.blk:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.no{grid-row:1/4;display:grid;place-items:center;font-weight:800;font-size:clamp(22px,3vw,30px);border-right:2px solid #000;line-height:1}
+.no small{display:block;font-size:11px;margin-top:2px}
+.v{border-right:1px solid #9a9a9a;border-bottom:1px solid #9a9a9a;padding:2px 0;white-space:nowrap}
+.org{color:#4d4d4d;font-size:15px}
+.door{background:var(--door);font-weight:800;font-size:20px}
+.frm{background:var(--frm);font-weight:800;font-size:20px;border-bottom:0}
+.ot{grid-column:4;display:grid;grid-template-rows:1fr 1fr;grid-row:1/4;font-weight:800;font-size:15px}
+.ot div{display:grid;place-items:center}
+.ot div+div{background:var(--type);border-top:1px solid #9a9a9a}
+.ot .q{color:#b3261e}
+.blk.flag{border-color:#b3261e;box-shadow:0 0 0 2px #b3261e}
+.edit{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px;background:#f3f3f3;border-top:2px solid #000;cursor:default;direction:rtl;font-family:Vazirmatn,Tahoma,sans-serif}
+.edit label{font-size:11px;color:#555;display:grid;gap:2px}
+.edit input{background:#fff;color:#000;border-color:#bbb;padding:6px 2px}
+.legend{font-size:12px;color:#444;margin-top:10px;display:flex;gap:6px 14px;flex-wrap:wrap}
+.sw{display:inline-block;width:12px;height:12px;border:1px solid #888;vertical-align:-1px;margin-left:4px}
+@media(max-width:899px){.bar{position:fixed;left:0;right:0;bottom:0;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:var(--bg);border-top:1px solid var(--line);z-index:5}}
+</style>
+
+<div class="wrap" dir="rtl">
+  <h1>برگه برش درب ضد حریق</h1>
+  <p class="lead">PDF سفارش رو بده؛ اندازه‌های DOOR و FRM حساب میشه و برگهٔ ۲۰ تایی برای چاپ آماده میشه.</p>
+  <div class="grid">
+    <aside class="side">
+      <label class="pick" id="pickLabel">انتخاب PDF سفارش<input id="file" type="file" accept="application/pdf,.pdf"></label>
+      <div class="status" id="status" role="status"></div>
+      <div class="card" id="orderCard">
+        <div class="code" id="oCode"></div>
+        <div class="meta" id="oName"></div>
+        <div class="meta" id="oDates"></div>
+        <div class="check" id="oCheck"></div>
+        <ul class="warn" id="oWarn"></ul>
+      </div>
+      <div class="bar">
+        <button class="save" id="save" type="button">دانلود PDF برای چاپ</button>
+        <button class="save alt" id="print" type="button" hidden>چاپ (یا Save as PDF)</button>
+        <div class="fname" id="fname"></div>
+      </div>
+      <details class="card" id="rulesBox">
+        <summary>قواعد برش (سانتی‌متر)</summary>
+        <div class="rules">
+          <i></i><span>عرض</span><span>طول</span>
+          <b>DOOR</b><input id="r_door_w" inputmode="decimal"><input id="r_door_h" inputmode="decimal">
+          <b>FRM</b><input id="r_frame_w" inputmode="decimal"><input id="r_frame_h" inputmode="decimal">
+          <b>TYPE</b><input id="r_t60" inputmode="numeric" aria-label="TYPE برای ۶۰ دقیقه"><input id="r_t90" inputmode="numeric" aria-label="TYPE برای ۹۰ دقیقه">
+          <i></i><span>۶۰ دقیقه</span><span>۹۰ دقیقه</span>
+        </div>
+        <label style="display:flex;gap:8px;margin-top:10px;font-size:14px"><input type="checkbox" id="r_expand"> تعداد بیشتر از ۱: برای هر درب یه بلوک جدا</label>
+        <div class="row2"><button class="ghost" id="rulesReset" type="button">برگشت به پیش‌فرض</button></div>
+        <p class="meta">عدد منفی یعنی از سایز اصلی کم میشه.</p>
+      </details>
+    </aside>
+    <main>
+      <p class="sample" id="sampleNote">نمونه: سفارش 5222-4 که فرستادی. روی هر درب بزنی می‌تونی عددش رو درست کنی.</p>
+      <div class="row2" style="margin:0 0 10px"><button class="ghost" id="undoAll" type="button" hidden>برگرداندن همهٔ تغییرها</button></div>
+      <div class="paper">
+        <div class="blocks" id="blocks"></div>
+        <div class="legend">
+          <span><i class="sw" style="background:#fff"></i>بالا ORG (اصلی)</span>
+          <span><i class="sw" style="background:var(--door)"></i>وسط DOOR</span>
+          <span><i class="sw" style="background:var(--frm)"></i>پایین FRM</span>
+          <span>ستون راست: بالا OR (دیوار)، پایین TYPE</span>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="pdf-lib.js" defer></script>
+<script type="module">
+import { DEFAULTS, readOrder, checkRows, blocks as toBlocks, calcRow, makeSheet, fmt } from "./cutsheet.js";
+{
+const SAMPLE = {"info":{"name":"ZAIN GROUP-FIRE DOOR","code":"5222-4","address":"MABAELA","order_date":"2026-09-13","delivery_date":"2026-10-03","total":"16","wall_size":"25"},"rows":[{"n":1,"w":102,"h":214,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":90},{"n":2,"w":92,"h":213,"qty":1,"wall":23.5,"wall_src":"WALL column","minutes":60},{"n":3,"w":97,"h":214,"qty":1,"wall":23,"wall_src":"WALL column","minutes":60},{"n":4,"w":105,"h":213,"qty":1,"wall":23.5,"wall_src":"WALL column","minutes":60},{"n":5,"w":101,"h":209,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":90},{"n":6,"w":92,"h":208,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":60},{"n":7,"w":100,"h":209,"qty":1,"wall":22,"wall_src":"WALL column","minutes":60},{"n":8,"w":104,"h":209,"qty":1,"wall":22,"wall_src":"WALL column","minutes":60},{"n":9,"w":101,"h":213,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":90},{"n":10,"w":88,"h":215,"qty":1,"wall":23,"wall_src":"WALL column","minutes":60},{"n":11,"w":95,"h":214,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":60},{"n":12,"w":104,"h":214,"qty":1,"wall":23,"wall_src":"WALL column","minutes":60},{"n":13,"w":102,"h":208,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":90},{"n":14,"w":87,"h":207,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":60},{"n":15,"w":95,"h":208,"qty":1,"wall":22,"wall_src":"WALL column","minutes":60},{"n":16,"w":91,"h":208,"qty":1,"wall":23,"wall_src":"WALL column","minutes":60}]};
+const $ = (id) => document.getElementById(id);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+let S = clone(DEFAULTS);
+try { const saved = JSON.parse(localStorage.getItem("cutsheet_rules") || "null"); if (saved) S = { ...S, ...saved }; } catch (e) {}
+let state = { info: SAMPLE.info, rows: clone(SAMPLE.rows), orig: clone(SAMPLE.rows), source: "5222-4 (sample).pdf", warnings: [] };
+let open = -1;
+let downloads = null;
+const APP = window.AndroidBridge || null;          // set by the Android app (offline APK)
+function b64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+const WARN_FA = {
+  missing: (n) => `ردیف ${n}: عرض یا طول خونده نشد.`,
+  unusual: (n) => `ردیف ${n}: اندازه غیرعادیه، چک کن.`,
+  swapped: (n) => `ردیف ${n}: عرض از طول بزرگ‌تره؛ جابه‌جا نیست؟`,
+  wall_default: (n) => `ردیف ${n}: دیوار نوشته نشده بود؛ عدد wall size فرم گذاشته شد.`,
+  no_minutes: (n) => `ردیف ${n}: زمان آتش (۶۰ یا ۹۰) پیدا نشد؛ TYPE معلوم نیست.`,
+  dup: () => "شمارهٔ ردیف تکراری توی فرم هست.",
+};
+
+function status(msg, err = false) { const el = $("status"); el.textContent = msg; el.className = "status" + (err ? " err" : ""); }
+function outName() { return `${(state.info.code || "order").replace(/[^\w .-]/g, "_")} - CUT SHEET.pdf`; }
+
+function renderOrder() {
+  const i = state.info;
+  $("oCode").textContent = i.code || "—";
+  $("oName").textContent = [i.name, i.address].filter(Boolean).join(" · ");
+  const od = $("oDates"); od.textContent = "";
+  for (const [lab, v] of [["سفارش ", i.order_date], ["   تحویل ", i.delivery_date]]) {
+    od.append(lab); const s = document.createElement("bdi"); s.dir = "ltr"; s.textContent = v || "—"; od.appendChild(s);
+  }
+  const read = state.rows.reduce((s, r) => s + (parseInt(r.qty, 10) || 1), 0);
+  const ok = i.total && parseInt(i.total, 10) === read;
+  $("oCheck").textContent = ok ? `درسته: TOTAL فرم ${i.total}، خونده شد ${read}` : `دقت کن: TOTAL فرم ${i.total || "؟"}، خونده شد ${read}`;
+  $("oCheck").className = "check " + (ok ? "ok" : "bad");
+  const ws = checkRows(i, state.rows).map((w) => WARN_FA[w.k](w.n));
+  const ul = $("oWarn"); ul.innerHTML = "";
+  for (const w of ws) { const li = document.createElement("li"); li.textContent = w; ul.appendChild(li); }
+  $("fname").textContent = outName();
+  const key = (rs) => JSON.stringify(rs.map((r) => [r.w, r.h, r.wall, r.type ?? null, r.qty]));
+  $("undoAll").hidden = key(state.rows) === key(state.orig);
+}
+
+function cell(cls, txt) { const d = document.createElement("div"); d.className = cls; d.textContent = txt; return d; }
+
+function renderBlocks() {
+  const box = $("blocks"); box.innerHTML = "";
+  const pages = Math.max(1, Math.ceil(state.rows.length / 20));
+  const cols = [];
+  for (let p = 0; p < pages; p++) {
+    if (pages > 1) { const h = document.createElement("div"); h.className = "pgh"; h.textContent = `PAGE ${p + 1} / ${pages}`; box.appendChild(h); }
+    for (let c = 0; c < 2; c++) { const col = document.createElement("div"); col.className = "col"; box.appendChild(col); cols.push(col); }
+  }
+  state.rows.forEach((r, idx) => {
+    calcRow(r, S);
+    const b = document.createElement("div");
+    b.className = "blk" + (r.type_out == null || r.w == null || r.h == null || r.w > r.h ? " flag" : "");
+    b.tabIndex = 0; b.setAttribute("role", "button"); b.setAttribute("aria-label", `درب ${r.n}، برای ویرایش بزن`);
+    const no = cell("no", String(r.n));
+    const q = parseInt(r.qty, 10) || 1;
+    if (q > 1) { const s = document.createElement("small"); s.textContent = `×${q}`; no.appendChild(s); }
+    b.appendChild(no);
+    b.append(cell("v org", fmt(r.w)), cell("v org", fmt(r.h)));
+    const ot = document.createElement("div"); ot.className = "ot";
+    ot.append(cell("", fmt(r.wall)), cell(r.type_out == null ? "q" : "", r.type_out == null ? "?" : fmt(r.type_out)));
+    b.appendChild(ot);
+    b.append(cell("v door", fmt(r.door_w)), cell("v door", fmt(r.door_h)), cell("v frm", fmt(r.frm_w)), cell("v frm", fmt(r.frm_h)));
+    if (open === idx) b.appendChild(editor(r));
+    b.addEventListener("click", (e) => { if (e.target.closest(".edit")) return; open = open === idx ? -1 : idx; renderBlocks(); });
+    b.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".edit")) { e.preventDefault(); open = open === idx ? -1 : idx; renderBlocks(); } });
+    cols[Math.floor(idx / 10)].appendChild(b);
+  });
+  renderOrder();
+}
+
+function editor(r) {
+  const ed = document.createElement("div"); ed.className = "edit";
+  const fields = [["w", "عرض اصلی"], ["h", "طول اصلی"], ["wall", "OR دیوار"], ["type", "TYPE"], ["qty", "تعداد"]];
+  for (const [k, lab] of fields) {
+    const l = document.createElement("label"); l.textContent = lab;
+    const inp = document.createElement("input"); inp.inputMode = "decimal";
+    inp.value = k === "type" ? fmt(r.type_out) : fmt(r[k]);
+    inp.addEventListener("change", () => {
+      const v = inp.value.trim().replace(",", ".");
+      const n = v === "" ? null : Number(v);
+      if (v !== "" && !isFinite(n)) return;
+      if (k === "type") r.type = n; else if (k === "qty") r.qty = n == null ? 1 : Math.max(1, Math.round(n)); else r[k] = n;
+      renderBlocks();
+    });
+    l.appendChild(inp); ed.appendChild(l);
+  }
+  return ed;
+}
+
+function fillRules() {
+  $("r_door_w").value = fmt(S.door_w); $("r_door_h").value = fmt(S.door_h);
+  $("r_frame_w").value = fmt(S.frame_w); $("r_frame_h").value = fmt(S.frame_h);
+  $("r_t60").value = S.type_by_minutes["60"] ?? ""; $("r_t90").value = S.type_by_minutes["90"] ?? "";
+  $("r_expand").checked = !!S.expand_qty;
+}
+function readRules() {
+  const n = (id, d) => { const v = Number($(id).value.trim().replace(",", ".")); return $(id).value.trim() !== "" && isFinite(v) ? v : d; };
+  S.door_w = n("r_door_w", S.door_w); S.door_h = n("r_door_h", S.door_h);
+  S.frame_w = n("r_frame_w", S.frame_w); S.frame_h = n("r_frame_h", S.frame_h);
+  const t = {}; const a = n("r_t60", null), b = n("r_t90", null);
+  if (a != null) t["60"] = a; if (b != null) t["90"] = b; S.type_by_minutes = t;
+  S.expand_qty = $("r_expand").checked;
+  try { localStorage.setItem("cutsheet_rules", JSON.stringify(S)); } catch (e) {}
+  renderBlocks();
+}
+document.querySelectorAll(".rules input,#r_expand").forEach((el) => el.addEventListener("change", readRules));
+$("rulesReset").addEventListener("click", () => { S = clone(DEFAULTS); try { localStorage.removeItem("cutsheet_rules"); } catch (e) {} fillRules(); renderBlocks(); });
+$("undoAll").addEventListener("click", () => { state.rows = clone(state.orig); open = -1; renderBlocks(); });
+
+let pdfjs = null;
+async function getPdfjs() {
+  if (pdfjs) return pdfjs;
+  pdfjs = await import("./pdf.min.js");
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.js", import.meta.url).href;
+  return pdfjs;
+}
+
+$("file").addEventListener("change", async (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  status("در حال خوندن " + f.name + " …");
+  try {
+    const lib = await getPdfjs();
+    const data = new Uint8Array(await f.arrayBuffer());
+    const res = await readOrder(lib, data);
+    state = { info: res.info, rows: res.rows, orig: clone(res.rows), source: f.name };
+    open = -1;
+    $("sampleNote").textContent = `فایل: ${f.name} — روی هر درب بزنی می‌تونی عددش رو درست کنی.`;
+    status(`${res.rows.length} ردیف خونده شد.`);
+    renderBlocks();
+  } catch (err) {
+    const m = String(err && err.message || err);
+    status(m === "NO_TEXT" ? "این PDF متن نداره (احتمالاً عکس یا اسکنه)؛ نمی‌تونم بخونمش."
+      : m === "NO_ROWS" ? "ردیف دربی پیدا نشد. فرم DOOR PRODUCTION REQUEST هست؟"
+      : "خوندن فایل نشد: " + m, true);
+  } finally { e.target.value = ""; }
+});
+
+$("save").addEventListener("click", async () => {
+  if (!window.PDFLib) { status("یه لحظه صبر کن، هنوز آماده نشده…"); return; }
+  const btn = $("save"); btn.disabled = true;
+  try {
+    const bytes = await makeSheet(window.PDFLib, state.info, toBlocks(clone(state.rows), S), S, state.source);
+    if (APP) {
+      const r = String(APP.savePdf(b64(bytes), outName()));
+      if (r.startsWith("OK")) status("ذخیره شد توی Download/DoorCut: " + outName());
+      else status("ذخیره نشد: " + r, true);
+      return;
+    }
+    if (!downloads) { status("ذخیرهٔ فایل اینجا در دسترس نیست. صفحه رو توی Chrome باز کن.", true); return; }
+    await downloads.save({ filename: outName(), data: new Blob([bytes], { type: "application/pdf" }) });
+    status("فایل ذخیره شد: " + outName());
+  } catch (err) {
+    const c = err && err.code;
+    status(c === "declined" ? "ذخیره لغو شد."
+      : c === "host_unavailable" ? "این برنامه نمی‌تونه فایل ذخیره کنه؛ لینک رو توی Chrome باز کن."
+      : c === "rate_limited" ? "یه لحظه صبر کن و دوباره بزن."
+      : "ذخیره نشد: " + (err && (err.message || err.code) || err), true);
+  } finally { btn.disabled = false; }
+});
+
+$("print").addEventListener("click", async () => {
+  if (!APP || !window.PDFLib) return;
+  try {
+    const bytes = await makeSheet(window.PDFLib, state.info, toBlocks(clone(state.rows), S), S, state.source);
+    APP.printPdf(b64(bytes), outName());
+  } catch (err) { status("چاپ نشد: " + (err && err.message || err), true); }
+});
+
+fillRules();
+renderBlocks();
+if (APP) {
+  $("save").textContent = "ذخیره PDF";
+  $("print").hidden = false;
+} else if (window.claude && window.claude.use) {
+  window.claude.use("downloads").then((d) => { downloads = d; if (!d) status("ذخیرهٔ فایل اینجا در دسترس نیست؛ صفحه رو توی Chrome باز کن."); }).catch(() => {});
+}
+}
+</script>
+
+</body></html>
