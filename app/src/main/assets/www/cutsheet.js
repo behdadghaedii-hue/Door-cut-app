@@ -5,6 +5,15 @@ export const DEFAULTS = {
   door_w: -14, door_h: -9.8, frame_w: -2, frame_h: -6,
   type_by_minutes: { "60": 54, "90": 64 },
   expand_qty: true,
+  // single / double door (cm)
+  single_max: 105,      // up to this original width: single door
+  double_min: 110,      // from this original width: double door (between: calculated as single_max)
+  dbl_door_w: -15,      // double door: total door width = W - 15 (frame rule unchanged)
+  main_normal: 90,      // main leaf normally
+  main_min: 88,         // main leaf may go down to this to fit a stock small leaf
+  small_min: 17,        // small leaf never under this
+  stock_trim: 10,       // a stock small leaf may be cut down by at most this much
+  dark_type: 64,        // this TYPE: dark NO. cell and OR over the whole column
 };
 
 const HEADER_KEYS = {
@@ -184,34 +193,109 @@ export function checkRows(info, rows) {
   return out;
 }
 
+
 // ---------------------------------------------------------------- calc
+// Width rules (cm, ORIGINAL width W):
+//   W <= single_max (105)          single door: DOOR = W + door_w, FRM = W + frame_w
+//   single_max < W < double_min    single door, calculated as if W = single_max (DOOR 91, FRM 103)
+//   W >= double_min (110)          double door: DOOR total = W + dbl_door_w (-15), FRM unchanged
+//     main leaf normally main_normal (90), may go down to main_min (88) to fit a stock small leaf;
+//     small leaf at least small_min (17); if the rest is below 17 the small leaf stays 17 and the
+//     main leaf gets shorter (only allowed for the 17 cm small leaf).
 export function calcRow(r, s) {
-  r.door_w = r.w == null ? null : r1(r.w + s.door_w);
-  r.door_h = r.h == null ? null : r1(r.h + s.door_h);
-  r.frm_w = r.w == null ? null : r1(r.w + s.frame_w);
-  r.frm_h = r.h == null ? null : r1(r.h + s.frame_h);
+  const W = r.w, H = r.h;
+  r.door_h = H == null ? null : r1(H + s.door_h);
+  r.frm_h = H == null ? null : r1(H + s.frame_h);
+  r.kind = "single"; r.total = null; r.main = null; r.small = null; r.small_src = ""; r.stock_w = null;
+  if (W == null) { r.door_w = null; r.frm_w = null; }
+  else if (W >= s.double_min) {
+    r.kind = "double";
+    r.total = r1(W + s.dbl_door_w);
+    r.door_w = r.total;
+    r.frm_w = r1(W + s.frame_w);
+  } else if (W > s.single_max) {
+    r.kind = "clamp";
+    r.door_w = r1(s.single_max + s.door_w);
+    r.frm_w = r1(s.single_max + s.frame_w);
+  } else {
+    r.door_w = r1(W + s.door_w);
+    r.frm_w = r1(W + s.frame_w);
+  }
   r.type_out = r.type != null && r.type !== "" ? r.type
     : (r.minutes == null ? null : (s.type_by_minutes[String(r.minutes)] ?? null));
   return r;
 }
 
-export function blocks(rows, s) {
+// small-leaf window for a double door: [lo, hi], lo = width with main_normal, hi = width with main_min
+function window_(total, s) {
+  const lo = Math.max(s.small_min, r1(total - s.main_normal));
+  const hi = Math.max(s.small_min, r1(total - s.main_min));
+  return [lo, hi];
+}
+function setLeaves(b, small, src, stockW = null) {
+  b.small = r1(small); b.main = r1(b.total - small); b.small_src = src; b.stock_w = stockW;
+}
+
+/** Choose the small leaf of every double-door block. stock: [{w, n}] (pieces in the warehouse).
+ *  Returns {used: {width: count}} — the stock this sheet would take. */
+export function planDoubles(bl, s, stock = []) {
+  const left = new Map();
+  for (const it of stock) {
+    const w = Number(it.w), n = Math.max(0, Math.round(Number(it.n) || 0));
+    if (isFinite(w) && w > 0 && n > 0) left.set(w, (left.get(w) || 0) + n);
+  }
+  const used = {};
+  const take = (w) => { left.set(w, left.get(w) - 1); used[w] = (used[w] || 0) + 1; };
+  const doubles = bl.filter((b) => b.kind === "double");
+  const todo = [];
+  for (const b of doubles) {
+    if (b.manual_small != null && b.manual_small !== "") setLeaves(b, Number(b.manual_small), "manual");
+    else todo.push(b);
+  }
+  // 1) exact fits: stock width inside the window, main leaf stays between 88 and 90 (prefer 90)
+  const rest = [];
+  for (const b of todo) {
+    const [lo, hi] = window_(b.total, s);
+    const fits = [...left.keys()].filter((w) => left.get(w) > 0 && w >= lo && w <= hi).sort((p, q) => p - q);
+    if (fits.length) { take(fits[0]); setLeaves(b, fits[0], "stock", fits[0]); }
+    else rest.push(b);
+  }
+  // 2) a bigger stock leaf cut down (at most stock_trim cm waste), smallest waste first
+  const rest2 = [];
+  for (const b of rest) {
+    const [, hi] = window_(b.total, s);
+    const big = [...left.keys()].filter((w) => left.get(w) > 0 && w > hi && w - hi <= s.stock_trim).sort((p, q) => p - q);
+    if (big.length) { take(big[0]); setLeaves(b, hi, "trim", big[0]); }
+    else rest2.push(b);
+  }
+  // 3) cut a new small leaf: main leaf main_normal, small leaf the rest (at least small_min)
+  for (const b of rest2) setLeaves(b, window_(b.total, s)[0], "cut");
+  return { used };
+}
+
+export function blocks(rows, s, stock = []) {
   const out = [];
-  for (const r of rows) {
+  rows.forEach((r, idx) => {
     calcRow(r, s);
     const q = Math.max(1, parseInt(r.qty || 1, 10));
-    if (s.expand_qty && q > 1) for (let k = 0; k < q; k++) out.push({ ...r, part: `${k + 1}/${q}` });
-    else out.push({ ...r, part: q > 1 ? `x${q}` : "" });
-  }
+    if (s.expand_qty && q > 1) for (let k = 0; k < q; k++) out.push({ ...r, row: idx, part: `${k + 1}/${q}` });
+    else out.push({ ...r, row: idx, part: q > 1 ? `x${q}` : "" });
+  });
+  const plan = planDoubles(out, s, stock);
+  out.used = plan.used;
   return out;
+}
+
+export function usedText(used) {
+  return Object.keys(used || {}).map(Number).sort((a, b) => a - b).map((w) => `${fmt(w)}x${used[w]}`).join(", ");
 }
 
 // ---------------------------------------------------------------- sheet PDF (A4, 2 x 10)
 export async function makeSheet(PDFLib, info, bl, s, sourceName = "") {
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
   const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
-  const BLACK = rgb(0, 0, 0), DOOR = hex("#C8DDF5"), FRM = hex("#FDEBD3"), TYPE = hex("#E6E6E6"),
-    HEAD = hex("#D9D9D9"), ORGT = hex("#4D4D4D");
+  const BLACK = rgb(0, 0, 0), WHITE = rgb(1, 1, 1), DOOR = hex("#C8DDF5"), SMALL = hex("#9EC2EC"), FRM = hex("#FDEBD3"),
+    TYPE = hex("#E6E6E6"), HEAD = hex("#D9D9D9"), ORGT = hex("#4D4D4D");
   const doc = await PDFDocument.create();
   const BOLD = await doc.embedFont(StandardFonts.HelveticaBold);
   const REG = await doc.embedFont(StandardFonts.Helvetica);
@@ -232,6 +316,8 @@ export async function makeSheet(PDFLib, info, bl, s, sourceName = "") {
     pg.drawText(t, { x: x + (w - f.widthOfTextAtSize(t, size)) / 2, y: y + h / 2 - size * 0.35, size, font: f, color });
   };
   const box = (pg, x, y, w, h, fill, bw_ = 0.6) => pg.drawRectangle({ x, y, width: w, height: h, color: fill || undefined, borderColor: BLACK, borderWidth: bw_ });
+  const nDouble = bl.filter((b) => b.kind === "double").length;
+  const stockTxt = usedText(bl.used);
 
   for (let p = 0; p < pages; p++) {
     const pg = doc.addPage([PW, PH]);
@@ -242,8 +328,10 @@ export async function makeSheet(PDFLib, info, bl, s, sourceName = "") {
     const name = info.name || "", ns = fit(name, BOLD, 12, usable * 0.36);
     pg.drawText(name, { x: PW / 2 + 30 - BOLD.widthOfTextAtSize(name, ns) / 2, y: y + 7, size: ns, font: BOLD });
     y -= subH;
-    pg.drawText(`ORDER: ${info.order_date || ""}     DELIVERY: ${info.delivery_date || ""}     ADDRESS: ${info.address || ""}     DOORS: ${bl.length}`,
-      { x: MX, y: y + 3, size: 9, font: REG });
+    let sub = `ORDER: ${info.order_date || ""}   DELIVERY: ${info.delivery_date || ""}   ADDRESS: ${info.address || ""}   DOORS: ${bl.length}`;
+    if (nDouble) sub += `   DOUBLE: ${nDouble}`;
+    if (stockTxt) sub += `   SMALL LEAF FROM STOCK: ${stockTxt}`;
+    pg.drawText(sub, { x: MX, y: y + 3, size: fit(sub, REG, 9, usable), font: REG });
     y -= 4 + chH;
     const onPage = bl.slice(p * PER_PAGE, (p + 1) * PER_PAGE).length;
     for (const bx of onPage > PER_COL ? colX : [colX[0]]) {
@@ -264,34 +352,63 @@ export async function makeSheet(PDFLib, info, bl, s, sourceName = "") {
       const bx = i < PER_COL ? colX[0] : colX[1];
       const btop = tableTop - (i % PER_COL) * bh, ybot = btop - bh;
       const xw = bx + cw[0], xh = xw + cw[1], xo = xh + cw[2];
+      const dark = b.type_out != null && Number(b.type_out) === Number(s.dark_type);
       let yy = btop;
       [[b.w, b.h, null, REG, 15, ORGT], [b.door_w, b.door_h, DOOR, BOLD, 20, BLACK], [b.frm_w, b.frm_h, FRM, BOLD, 20, BLACK]]
         .forEach(([vw, vh, fill, f, fs, col], k) => {
           yy -= rh[k];
-          [[xw, vw, cw[1]], [xh, vh, cw[2]]].forEach(([x, v, w]) => {
-            box(pg, x, yy, w, rh[k], fill);
-            centre(pg, fmt(v), x, yy, w, rh[k], f, fs, col);
-          });
+          if (k === 1 && b.kind === "double") {
+            // double door: W cell = main leaf | small leaf
+            const half = cw[1] / 2, m = fmt(b.main), sm = fmt(b.small);
+            box(pg, xw, yy, half, rh[k], DOOR);
+            centre(pg, m, xw, yy, half, rh[k], BOLD, fit(m, BOLD, 18, half - 4));
+            box(pg, xw + half, yy, half, rh[k], SMALL);
+            centre(pg, sm, xw + half, yy, half, rh[k], BOLD, fit(sm, BOLD, 18, half - 8));
+            if (b.small_src === "stock" || b.small_src === "trim") {
+              const tag = b.small_src === "stock" ? "S" : `S${fmt(b.stock_w)}`;
+              pg.drawText(tag, { x: xw + cw[1] - REG.widthOfTextAtSize(tag, 6.5) - 2, y: yy + rh[k] - 7.5, size: 6.5, font: BOLD });
+            } else if (b.small_src === "manual") {
+              pg.drawText("M", { x: xw + cw[1] - REG.widthOfTextAtSize("M", 6.5) - 2, y: yy + rh[k] - 7.5, size: 6.5, font: BOLD });
+            }
+          } else {
+            box(pg, xw, yy, cw[1], rh[k], fill);
+            centre(pg, fmt(vw), xw, yy, cw[1], rh[k], f, fs, col);
+          }
+          box(pg, xh, yy, cw[2], rh[k], fill);
+          centre(pg, fmt(vh), xh, yy, cw[2], rh[k], f, fs, col);
         });
-      const half = bh / 2, wt = fmt(b.wall);
-      box(pg, xo, ybot + half, cw[3], half, null);
-      centre(pg, wt, xo, ybot + half, cw[3], half, BOLD, fit(wt, BOLD, 14, cw[3] - 4));
-      box(pg, xo, ybot, cw[3], half, TYPE);
-      centre(pg, b.type_out == null ? "?" : fmt(b.type_out), xo, ybot, cw[3], half, BOLD, 14);
-      box(pg, bx, ybot, cw[0], bh, null);
+      const wt = fmt(b.wall);
+      if (dark) {
+        // TYPE 64: no number written, the OR cell takes the whole column
+        box(pg, xo, ybot, cw[3], bh, null);
+        centre(pg, wt, xo, ybot, cw[3], bh, BOLD, fit(wt, BOLD, 19, cw[3] - 4));
+      } else {
+        const half = bh / 2;
+        box(pg, xo, ybot + half, cw[3], half, null);
+        centre(pg, wt, xo, ybot + half, cw[3], half, BOLD, fit(wt, BOLD, 14, cw[3] - 4));
+        box(pg, xo, ybot, cw[3], half, TYPE);
+        centre(pg, b.type_out == null ? "?" : fmt(b.type_out), xo, ybot, cw[3], half, BOLD, 14);
+      }
+      // NO. cell (dark for TYPE 64)
+      box(pg, bx, ybot, cw[0], bh, dark ? BLACK : null);
+      const ink = dark ? WHITE : BLACK;
       const no = String(b.n);
-      if (b.part) {
-        centre(pg, no, bx, ybot + 7, cw[0], bh - 7, BOLD, fit(no, BOLD, 30, cw[0] - 6));
-        pg.drawText(b.part, { x: bx + (cw[0] - BOLD.widthOfTextAtSize(b.part, 8)) / 2, y: ybot + 4, size: 8, font: BOLD });
-      } else centre(pg, no, bx, ybot, cw[0], bh, BOLD, fit(no, BOLD, 30, cw[0] - 6));
+      const note = [b.kind === "double" ? "DBL" : "", b.part].filter(Boolean).join(" ");
+      if (note) {
+        centre(pg, no, bx, ybot + 7, cw[0], bh - 7, BOLD, fit(no, BOLD, 30, cw[0] - 6), ink);
+        const ns2 = fit(note, BOLD, 8, cw[0] - 3);
+        pg.drawText(note, { x: bx + (cw[0] - BOLD.widthOfTextAtSize(note, ns2)) / 2, y: ybot + 4, size: ns2, font: BOLD, color: ink });
+      } else centre(pg, no, bx, ybot, cw[0], bh, BOLD, fit(no, BOLD, 30, cw[0] - 6), ink);
       pg.drawRectangle({ x: bx, y: ybot, width: bw, height: bh, borderColor: BLACK, borderWidth: 2 });
       pg.drawLine({ start: { x: xw, y: ybot }, end: { x: xw, y: btop }, thickness: 2, color: BLACK });
     });
     const fy = MB + footH - 11;
-    const l1 = "TOP = ORG (original)     MIDDLE = DOOR (blue)     BOTTOM = FRM (orange)          RIGHT:  TOP = OR (wall)     BOTTOM = TYPE (grey)";
-    pg.drawText(l1, { x: (PW - BOLD.widthOfTextAtSize(l1, 8)) / 2, y: fy, size: 8, font: BOLD });
-    const l2 = `DOOR = W ${signed(s.door_w)} / H ${signed(s.door_h)}      FRM = W ${signed(s.frame_w)} / H ${signed(s.frame_h)}      (cm)      source: ${sourceName}`;
-    pg.drawText(l2, { x: (PW - REG.widthOfTextAtSize(l2, 7.5)) / 2, y: fy - 11, size: 7.5, font: REG });
+    const l1 = `ROWS: ORG / DOOR (blue) / FRM (orange)    RIGHT: OR top, TYPE bottom    DARK NO. = TYPE ${fmt(s.dark_type)} (whole column = OR)`
+      + (nDouble ? "    DBL: DOOR W = MAIN | SMALL  (S = small leaf from stock)" : "");
+    pg.drawText(l1, { x: (PW - BOLD.widthOfTextAtSize(l1, fit(l1, BOLD, 8, usable))) / 2, y: fy, size: fit(l1, BOLD, 8, usable), font: BOLD });
+    const l2 = `DOOR = W ${signed(s.door_w)} / H ${signed(s.door_h)}   (W ${fmt(s.single_max)}-${fmt(s.double_min)}: as ${fmt(s.single_max)})   `
+      + `DOUBLE from W ${fmt(s.double_min)}: W ${signed(s.dbl_door_w)}   FRM = W ${signed(s.frame_w)} / H ${signed(s.frame_h)}   (cm)   source: ${sourceName}`;
+    pg.drawText(l2, { x: (PW - REG.widthOfTextAtSize(l2, fit(l2, REG, 7.5, usable))) / 2, y: fy - 11, size: fit(l2, REG, 7.5, usable), font: REG });
   }
   return doc.save();
 }

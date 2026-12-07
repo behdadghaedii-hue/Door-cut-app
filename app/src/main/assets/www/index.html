@@ -62,6 +62,23 @@ details.card summary{cursor:pointer;font-weight:800}
 .ot div{display:grid;place-items:center}
 .ot div+div{background:var(--type);border-top:1px solid #9a9a9a}
 .ot .q{color:#b3261e}
+.ot.full{grid-template-rows:1fr;font-size:19px}
+.no.dark{background:#000;color:#fff}
+.no em{display:block;font-style:normal;font-size:10px;margin-top:3px}
+.dbl{display:grid;grid-template-columns:1fr 1fr;padding:0}
+.dbl span{display:grid;place-items:center;position:relative}
+.dbl span+span{background:#9ec2ec;border-left:1px solid #6d8fb8}
+.dbl sup{position:absolute;top:1px;right:3px;font-size:9px;line-height:1}
+.stock{display:grid;gap:8px;margin-top:10px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:8px;align-items:center}
+.srow input{font:600 16px Vazirmatn,Tahoma,sans-serif;width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center;direction:ltr}
+.srow .x{height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--bad);font-size:18px;cursor:pointer}
+.shead{font-size:12px;color:var(--mute)}
+.use{font-size:14px;margin-top:10px}
+.use b{direction:ltr;unicode-bidi:isolate}
+.dblr{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px 10px;align-items:center;margin-top:12px;font-size:14px}
+.dblr input{font:600 16px Vazirmatn,Tahoma,sans-serif;width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center;direction:ltr}
+.sub{font-weight:800;margin-top:14px;font-size:15px}
 .blk.flag{border-color:#b3261e;box-shadow:0 0 0 2px #b3261e}
 .edit{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px;background:#f3f3f3;border-top:2px solid #000;cursor:default;direction:rtl;font-family:Vazirmatn,Tahoma,sans-serif}
 .edit label{font-size:11px;color:#555;display:grid;gap:2px}
@@ -83,6 +100,7 @@ details.card summary{cursor:pointer;font-weight:800}
         <div class="meta" id="oName"></div>
         <div class="meta" id="oDates"></div>
         <div class="check" id="oCheck"></div>
+        <div class="meta" id="oDbl"></div>
         <ul class="warn" id="oWarn"></ul>
       </div>
       <div class="bar">
@@ -100,8 +118,31 @@ details.card summary{cursor:pointer;font-weight:800}
           <i></i><span>۶۰ دقیقه</span><span>۹۰ دقیقه</span>
         </div>
         <label style="display:flex;gap:8px;margin-top:10px;font-size:14px"><input type="checkbox" id="r_expand"> تعداد بیشتر از ۱: برای هر درب یه بلوک جدا</label>
+        <div class="sub">سینگل و دبل‌دور (عرض اصلی)</div>
+        <div class="dblr">
+          <label for="r_single_max">سینگل تا</label><input id="r_single_max" inputmode="decimal">
+          <label for="r_double_min">دبل‌دور از</label><input id="r_double_min" inputmode="decimal">
+          <label for="r_dbl_door_w">دبل‌دور: کم از عرض درب</label><input id="r_dbl_door_w" inputmode="decimal">
+          <label for="r_main_normal">لنگه اصلی معمولی</label><input id="r_main_normal" inputmode="decimal">
+          <label for="r_main_min">لنگه اصلی حداقل (برای جور شدن با انبار)</label><input id="r_main_min" inputmode="decimal">
+          <label for="r_small_min">لنگه کوچیک حداقل</label><input id="r_small_min" inputmode="decimal">
+          <label for="r_stock_trim">لنگه انبار حداکثر چقدر بریده بشه</label><input id="r_stock_trim" inputmode="decimal">
+          <label for="r_dark_type">TYPE با شماره تیره</label><input id="r_dark_type" inputmode="numeric">
+        </div>
+        <p class="meta">بین «سینگل تا» و «دبل‌دور از»، درب و فریم با همون عدد «سینگل تا» حساب میشه.</p>
         <div class="row2"><button class="ghost" id="rulesReset" type="button">برگشت به پیش‌فرض</button></div>
         <p class="meta">عدد منفی یعنی از سایز اصلی کم میشه.</p>
+      </details>
+      <details class="card" id="stockBox" open>
+        <summary>انبار لنگه کوچیک دبل‌دور</summary>
+        <div class="stock">
+          <div class="srow shead"><span>عرض (سانت)</span><span>تعداد</span><span></span></div>
+          <div id="stockRows" class="stock" style="margin:0"></div>
+          <div class="row2" style="margin-top:4px"><button class="ghost" id="stockAdd" type="button">+ اضافه کردن سایز</button></div>
+        </div>
+        <div class="use" id="stockUse"></div>
+        <div class="row2"><button class="ghost" id="stockDeduct" type="button" hidden>ثبت مصرف این برگه از انبار</button></div>
+        <p class="meta">برنامه برای هر دبل‌دور اول لنگهٔ هم‌اندازه رو از انبار برمی‌داره، بعد یه لنگهٔ کمی بزرگ‌تر که بریده بشه، و اگه نبود یه لنگهٔ تازه می‌بُره. این لیست روی همین گوشی ذخیره میشه.</p>
       </details>
     </aside>
     <main>
@@ -114,6 +155,8 @@ details.card summary{cursor:pointer;font-weight:800}
           <span><i class="sw" style="background:var(--door)"></i>وسط DOOR</span>
           <span><i class="sw" style="background:var(--frm)"></i>پایین FRM</span>
           <span>ستون راست: بالا OR (دیوار)، پایین TYPE</span>
+          <span><i class="sw" style="background:#000"></i>شماره تیره = TYPE 64، کل ستون راست = OR</span>
+          <span><i class="sw" style="background:#9ec2ec"></i>دبل‌دور: لنگه اصلی | لنگه کوچیک (S = از انبار)</span>
         </div>
       </div>
     </main>
@@ -122,15 +165,20 @@ details.card summary{cursor:pointer;font-weight:800}
 
 <script src="pdf-lib.js" defer></script>
 <script type="module">
-import { DEFAULTS, readOrder, checkRows, blocks as toBlocks, calcRow, makeSheet, fmt } from "./cutsheet.js";
+import { DEFAULTS, readOrder, checkRows, blocks as toBlocks, makeSheet, fmt, usedText } from "./cutsheet.js";
 {
 const SAMPLE = {"info":{"name":"ZAIN GROUP-FIRE DOOR","code":"5222-4","address":"MABAELA","order_date":"2026-09-13","delivery_date":"2026-10-03","total":"16","wall_size":"25"},"rows":[{"n":1,"w":102,"h":214,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":90},{"n":2,"w":92,"h":213,"qty":1,"wall":23.5,"wall_src":"WALL column","minutes":60},{"n":3,"w":97,"h":214,"qty":1,"wall":23,"wall_src":"WALL column","minutes":60},{"n":4,"w":105,"h":213,"qty":1,"wall":23.5,"wall_src":"WALL column","minutes":60},{"n":5,"w":101,"h":209,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":90},{"n":6,"w":92,"h":208,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":60},{"n":7,"w":100,"h":209,"qty":1,"wall":22,"wall_src":"WALL column","minutes":60},{"n":8,"w":104,"h":209,"qty":1,"wall":22,"wall_src":"WALL column","minutes":60},{"n":9,"w":101,"h":213,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":90},{"n":10,"w":88,"h":215,"qty":1,"wall":23,"wall_src":"WALL column","minutes":60},{"n":11,"w":95,"h":214,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":60},{"n":12,"w":104,"h":214,"qty":1,"wall":23,"wall_src":"WALL column","minutes":60},{"n":13,"w":102,"h":208,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":90},{"n":14,"w":87,"h":207,"qty":1,"wall":22.5,"wall_src":"WALL column","minutes":60},{"n":15,"w":95,"h":208,"qty":1,"wall":22,"wall_src":"WALL column","minutes":60},{"n":16,"w":91,"h":208,"qty":1,"wall":23,"wall_src":"WALL column","minutes":60}]};
 const $ = (id) => document.getElementById(id);
 const clone = (o) => JSON.parse(JSON.stringify(o));
 let S = clone(DEFAULTS);
 try { const saved = JSON.parse(localStorage.getItem("cutsheet_rules") || "null"); if (saved) S = { ...S, ...saved }; } catch (e) {}
-let state = { info: SAMPLE.info, rows: clone(SAMPLE.rows), orig: clone(SAMPLE.rows), source: "5222-4 (sample).pdf", warnings: [] };
+let STOCK = [];
+try { const st = JSON.parse(localStorage.getItem("cutsheet_stock") || "[]"); if (Array.isArray(st)) STOCK = st; } catch (e) {}
+function saveStock() { try { localStorage.setItem("cutsheet_stock", JSON.stringify(STOCK)); } catch (e) {} }
+let state = { info: SAMPLE.info, rows: clone(SAMPLE.rows), orig: clone(SAMPLE.rows), source: "5222-4 (sample).pdf", committed: {} };
 let open = -1;
+let lastBlocks = [];
+let deductArmed = false;
 let downloads = null;
 const APP = window.AndroidBridge || null;          // set by the Android app (offline APK)
 function b64(bytes) {
@@ -138,6 +186,13 @@ function b64(bytes) {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
+// stock used for planning = warehouse + what this order already took (so the plan stays the same after "ثبت مصرف")
+function planStock() {
+  const out = STOCK.map((it) => ({ w: Number(it.w), n: Number(it.n) || 0 }));
+  for (const [w, n] of Object.entries(state.committed || {})) out.push({ w: Number(w), n });
+  return out;
+}
+function sheetBlocks(rows) { return toBlocks(rows, S, planStock()); }
 
 const WARN_FA = {
   missing: (n) => `ردیف ${n}: عرض یا طول خونده نشد.`,
@@ -151,7 +206,7 @@ const WARN_FA = {
 function status(msg, err = false) { const el = $("status"); el.textContent = msg; el.className = "status" + (err ? " err" : ""); }
 function outName() { return `${(state.info.code || "order").replace(/[^\w .-]/g, "_")} - CUT SHEET.pdf`; }
 
-function renderOrder() {
+function renderOrder(bl) {
   const i = state.info;
   $("oCode").textContent = i.code || "—";
   $("oName").textContent = [i.name, i.address].filter(Boolean).join(" · ");
@@ -164,57 +219,94 @@ function renderOrder() {
   $("oCheck").textContent = ok ? `درسته: TOTAL فرم ${i.total}، خونده شد ${read}` : `دقت کن: TOTAL فرم ${i.total || "؟"}، خونده شد ${read}`;
   $("oCheck").className = "check " + (ok ? "ok" : "bad");
   const ws = checkRows(i, state.rows).map((w) => WARN_FA[w.k](w.n));
+  for (const b of bl) {
+    if (b.kind === "double" && b.small > b.main) ws.push(`ردیف ${b.n}: لنگه کوچیک (${fmt(b.small)}) از لنگه اصلی (${fmt(b.main)}) بزرگ‌تره، چک کن.`);
+  }
   const ul = $("oWarn"); ul.innerHTML = "";
-  for (const w of ws) { const li = document.createElement("li"); li.textContent = w; ul.appendChild(li); }
+  for (const w of [...new Set(ws)]) { const li = document.createElement("li"); li.textContent = w; ul.appendChild(li); }
+  const nd = bl.filter((b) => b.kind === "double").length, nc = bl.filter((b) => b.kind === "clamp").length;
+  $("oDbl").textContent = [nd ? `دبل‌دور: ${nd} تا` : "", nc ? `بین ${fmt(S.single_max)} و ${fmt(S.double_min)} (با ${fmt(S.single_max)} حساب شد): ${nc} تا` : ""]
+    .filter(Boolean).join("   ·   ");
   $("fname").textContent = outName();
-  const key = (rs) => JSON.stringify(rs.map((r) => [r.w, r.h, r.wall, r.type ?? null, r.qty]));
+  const key = (rs) => JSON.stringify(rs.map((r) => [r.w, r.h, r.wall, r.type ?? null, r.qty, r.manual_small ?? null]));
   $("undoAll").hidden = key(state.rows) === key(state.orig);
+}
+
+function renderStockUse(bl) {
+  const t = usedText(bl.used);
+  const el = $("stockUse"); el.textContent = "";
+  const done = Object.keys(state.committed || {}).length > 0;
+  if (t) {
+    el.append(done ? "از انبار کم شد برای این برگه: " : "این برگه از انبار برمی‌داره: ");
+    const b = document.createElement("b"); b.textContent = "\u2066" + t.replace(/x/g, " × ") + "\u2069"; el.appendChild(b);
+  } else if (bl.some((b) => b.kind === "double")) el.textContent = "برای این برگه از انبار چیزی جور نشد؛ لنگه‌های کوچیک تازه بریده میشن.";
+  $("stockDeduct").hidden = !t || done;
+  $("stockDeduct").textContent = deductArmed ? "مطمئنی؟ دوباره بزن تا از انبار کم بشه" : "ثبت مصرف این برگه از انبار";
 }
 
 function cell(cls, txt) { const d = document.createElement("div"); d.className = cls; d.textContent = txt; return d; }
 
 function renderBlocks() {
+  const bl = sheetBlocks(state.rows);
+  lastBlocks = bl;
   const box = $("blocks"); box.innerHTML = "";
-  const pages = Math.max(1, Math.ceil(state.rows.length / 20));
+  const pages = Math.max(1, Math.ceil(bl.length / 20));
   const cols = [];
   for (let p = 0; p < pages; p++) {
     if (pages > 1) { const h = document.createElement("div"); h.className = "pgh"; h.textContent = `PAGE ${p + 1} / ${pages}`; box.appendChild(h); }
     for (let c = 0; c < 2; c++) { const col = document.createElement("div"); col.className = "col"; box.appendChild(col); cols.push(col); }
   }
-  state.rows.forEach((r, idx) => {
-    calcRow(r, S);
+  const edited = new Set();
+  bl.forEach((r, idx) => {
+    const dark = r.type_out != null && Number(r.type_out) === Number(S.dark_type);
     const b = document.createElement("div");
     b.className = "blk" + (r.type_out == null || r.w == null || r.h == null || r.w > r.h ? " flag" : "");
     b.tabIndex = 0; b.setAttribute("role", "button"); b.setAttribute("aria-label", `درب ${r.n}، برای ویرایش بزن`);
-    const no = cell("no", String(r.n));
-    const q = parseInt(r.qty, 10) || 1;
-    if (q > 1) { const s = document.createElement("small"); s.textContent = `×${q}`; no.appendChild(s); }
+    const no = cell("no" + (dark ? " dark" : ""), String(r.n));
+    const note = [r.kind === "double" ? "DBL" : "", r.part].filter(Boolean).join(" ");
+    if (note) { const em = document.createElement("em"); em.textContent = note; no.appendChild(em); }
     b.appendChild(no);
     b.append(cell("v org", fmt(r.w)), cell("v org", fmt(r.h)));
-    const ot = document.createElement("div"); ot.className = "ot";
-    ot.append(cell("", fmt(r.wall)), cell(r.type_out == null ? "q" : "", r.type_out == null ? "?" : fmt(r.type_out)));
+    const ot = document.createElement("div"); ot.className = "ot" + (dark ? " full" : "");
+    if (dark) ot.append(cell("", fmt(r.wall)));
+    else ot.append(cell("", fmt(r.wall)), cell(r.type_out == null ? "q" : "", r.type_out == null ? "?" : fmt(r.type_out)));
     b.appendChild(ot);
-    b.append(cell("v door", fmt(r.door_w)), cell("v door", fmt(r.door_h)), cell("v frm", fmt(r.frm_w)), cell("v frm", fmt(r.frm_h)));
-    if (open === idx) b.appendChild(editor(r));
-    b.addEventListener("click", (e) => { if (e.target.closest(".edit")) return; open = open === idx ? -1 : idx; renderBlocks(); });
-    b.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".edit")) { e.preventDefault(); open = open === idx ? -1 : idx; renderBlocks(); } });
+    if (r.kind === "double") {
+      const d = document.createElement("div"); d.className = "v door dbl";
+      const m = document.createElement("span"); m.textContent = fmt(r.main);
+      const sm = document.createElement("span"); sm.textContent = fmt(r.small);
+      const tag = r.small_src === "stock" ? "S" : r.small_src === "trim" ? "S" + fmt(r.stock_w) : r.small_src === "manual" ? "M" : "";
+      if (tag) { const sup = document.createElement("sup"); sup.textContent = tag; sm.appendChild(sup); }
+      d.append(m, sm); b.appendChild(d);
+    } else b.appendChild(cell("v door", fmt(r.door_w)));
+    b.append(cell("v door", fmt(r.door_h)), cell("v frm", fmt(r.frm_w)), cell("v frm", fmt(r.frm_h)));
+    if (open === r.row && !edited.has(r.row)) { b.appendChild(editor(state.rows[r.row], r)); edited.add(r.row); }
+    const toggle = () => { open = open === r.row ? -1 : r.row; renderBlocks(); };
+    b.addEventListener("click", (e) => { if (e.target.closest(".edit")) return; toggle(); });
+    b.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".edit")) { e.preventDefault(); toggle(); } });
     cols[Math.floor(idx / 10)].appendChild(b);
   });
-  renderOrder();
+  renderOrder(bl);
+  renderStockUse(bl);
 }
 
-function editor(r) {
+function editor(r, blk) {
   const ed = document.createElement("div"); ed.className = "edit";
   const fields = [["w", "عرض اصلی"], ["h", "طول اصلی"], ["wall", "OR دیوار"], ["type", "TYPE"], ["qty", "تعداد"]];
+  if (blk.kind === "double") fields.push(["manual_small", "لنگه کوچیک (دستی)"]);
   for (const [k, lab] of fields) {
     const l = document.createElement("label"); l.textContent = lab;
     const inp = document.createElement("input"); inp.inputMode = "decimal";
     inp.value = k === "type" ? fmt(r.type_out) : fmt(r[k]);
+    if (k === "manual_small") inp.placeholder = "خودکار " + fmt(blk.small);
     inp.addEventListener("change", () => {
       const v = inp.value.trim().replace(",", ".");
       const n = v === "" ? null : Number(v);
       if (v !== "" && !isFinite(n)) return;
-      if (k === "type") r.type = n; else if (k === "qty") r.qty = n == null ? 1 : Math.max(1, Math.round(n)); else r[k] = n;
+      if (k === "type") r.type = n;
+      else if (k === "qty") r.qty = n == null ? 1 : Math.max(1, Math.round(n));
+      else if (k === "manual_small") r.manual_small = n == null ? null : Math.max(S.small_min, n);
+      else r[k] = n;
       renderBlocks();
     });
     l.appendChild(inp); ed.appendChild(l);
@@ -222,11 +314,13 @@ function editor(r) {
   return ed;
 }
 
+const DBL_KEYS = ["single_max", "double_min", "dbl_door_w", "main_normal", "main_min", "small_min", "stock_trim", "dark_type"];
 function fillRules() {
   $("r_door_w").value = fmt(S.door_w); $("r_door_h").value = fmt(S.door_h);
   $("r_frame_w").value = fmt(S.frame_w); $("r_frame_h").value = fmt(S.frame_h);
   $("r_t60").value = S.type_by_minutes["60"] ?? ""; $("r_t90").value = S.type_by_minutes["90"] ?? "";
   $("r_expand").checked = !!S.expand_qty;
+  for (const k of DBL_KEYS) $("r_" + k).value = fmt(S[k]);
 }
 function readRules() {
   const n = (id, d) => { const v = Number($(id).value.trim().replace(",", ".")); return $(id).value.trim() !== "" && isFinite(v) ? v : d; };
@@ -235,12 +329,53 @@ function readRules() {
   const t = {}; const a = n("r_t60", null), b = n("r_t90", null);
   if (a != null) t["60"] = a; if (b != null) t["90"] = b; S.type_by_minutes = t;
   S.expand_qty = $("r_expand").checked;
+  for (const k of DBL_KEYS) S[k] = n("r_" + k, S[k]);
   try { localStorage.setItem("cutsheet_rules", JSON.stringify(S)); } catch (e) {}
   renderBlocks();
 }
-document.querySelectorAll(".rules input,#r_expand").forEach((el) => el.addEventListener("change", readRules));
+document.querySelectorAll(".rules input,#r_expand,.dblr input").forEach((el) => el.addEventListener("change", readRules));
 $("rulesReset").addEventListener("click", () => { S = clone(DEFAULTS); try { localStorage.removeItem("cutsheet_rules"); } catch (e) {} fillRules(); renderBlocks(); });
 $("undoAll").addEventListener("click", () => { state.rows = clone(state.orig); open = -1; renderBlocks(); });
+
+// ---------- warehouse of ready small leaves
+function renderStock() {
+  const box = $("stockRows"); box.innerHTML = "";
+  if (!STOCK.length) {
+    const p = document.createElement("div"); p.className = "meta";
+    p.textContent = "هنوز چیزی ثبت نشده. مثلاً ۲۰، ۳۰ یا ۳۵ سانت رو با تعدادش اضافه کن.";
+    box.appendChild(p);
+  }
+  STOCK.forEach((it, i) => {
+    const row = document.createElement("div"); row.className = "srow";
+    const w = document.createElement("input"); w.inputMode = "decimal"; w.value = fmt(it.w); w.setAttribute("aria-label", "عرض لنگه کوچیک");
+    const n = document.createElement("input"); n.inputMode = "numeric"; n.value = it.n ?? ""; n.setAttribute("aria-label", "تعداد");
+    const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "حذف این سایز");
+    w.addEventListener("change", () => { const v = Number(w.value.trim().replace(",", ".")); it.w = isFinite(v) && v > 0 ? v : ""; saveStock(); renderBlocks(); });
+    n.addEventListener("change", () => { const v = Number(n.value.trim()); it.n = isFinite(v) ? Math.max(0, Math.round(v)) : 0; saveStock(); renderBlocks(); });
+    x.addEventListener("click", () => { STOCK.splice(i, 1); saveStock(); renderStock(); renderBlocks(); });
+    row.append(w, n, x); box.appendChild(row);
+  });
+}
+$("stockAdd").addEventListener("click", () => {
+  STOCK.push({ w: "", n: 1 }); saveStock(); renderStock();
+  const ins = $("stockRows").querySelectorAll("input"); if (ins.length) ins[ins.length - 2].focus();
+});
+$("stockDeduct").addEventListener("click", () => {
+  if (!deductArmed) { deductArmed = true; renderStockUse(lastBlocks); setTimeout(() => { deductArmed = false; renderStockUse(lastBlocks); }, 6000); return; }
+  deductArmed = false;
+  const used = lastBlocks.used || {};
+  for (const [w, cnt] of Object.entries(used)) {
+    let need = cnt;
+    for (const it of STOCK) {
+      if (need <= 0) break;
+      if (Number(it.w) === Number(w)) { const k = Math.min(need, Number(it.n) || 0); it.n = (Number(it.n) || 0) - k; need -= k; }
+    }
+    state.committed[w] = (state.committed[w] || 0) + cnt;
+  }
+  STOCK = STOCK.filter((it) => (Number(it.n) || 0) > 0);
+  saveStock(); renderStock(); renderBlocks();
+  status("از انبار کم شد: \u2066" + usedText(used).replace(/x/g, " × ") + "\u2069");
+});
 
 let pdfjs = null;
 async function getPdfjs() {
@@ -258,7 +393,7 @@ $("file").addEventListener("change", async (e) => {
     const lib = await getPdfjs();
     const data = new Uint8Array(await f.arrayBuffer());
     const res = await readOrder(lib, data);
-    state = { info: res.info, rows: res.rows, orig: clone(res.rows), source: f.name };
+    state = { info: res.info, rows: res.rows, orig: clone(res.rows), source: f.name, committed: {} };
     open = -1;
     $("sampleNote").textContent = `فایل: ${f.name} — روی هر درب بزنی می‌تونی عددش رو درست کنی.`;
     status(`${res.rows.length} ردیف خونده شد.`);
@@ -275,7 +410,7 @@ $("save").addEventListener("click", async () => {
   if (!window.PDFLib) { status("یه لحظه صبر کن، هنوز آماده نشده…"); return; }
   const btn = $("save"); btn.disabled = true;
   try {
-    const bytes = await makeSheet(window.PDFLib, state.info, toBlocks(clone(state.rows), S), S, state.source);
+    const bytes = await makeSheet(window.PDFLib, state.info, sheetBlocks(clone(state.rows)), S, state.source);
     if (APP) {
       const r = String(APP.savePdf(b64(bytes), outName()));
       if (r.startsWith("OK")) status("ذخیره شد توی Download/DoorCut: " + outName());
@@ -297,12 +432,13 @@ $("save").addEventListener("click", async () => {
 $("print").addEventListener("click", async () => {
   if (!APP || !window.PDFLib) return;
   try {
-    const bytes = await makeSheet(window.PDFLib, state.info, toBlocks(clone(state.rows), S), S, state.source);
+    const bytes = await makeSheet(window.PDFLib, state.info, sheetBlocks(clone(state.rows)), S, state.source);
     APP.printPdf(b64(bytes), outName());
   } catch (err) { status("چاپ نشد: " + (err && err.message || err), true); }
 });
 
 fillRules();
+renderStock();
 renderBlocks();
 if (APP) {
   $("save").textContent = "ذخیره PDF";
