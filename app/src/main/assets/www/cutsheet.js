@@ -30,6 +30,10 @@ const num = (s) => {
   s = String(s).trim().replace(",", ".");
   return NUM_RE.test(s) ? parseFloat(s) : null;
 };
+// row numbers in the order: 1, 2 ... or A1, A2 ... (PART1 style)
+const ROWNO_RE = /^[A-Za-z]{0,3}-?\d+$/;
+// original sizes from the order: nearest half cm (117.2 -> 117, 117.6 -> 117.5, 117.8 -> 118)
+export const half = (v) => (v == null ? null : Math.round(v * 2) / 2);
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 export function toCm(v) {
   if (v == null) return null;
@@ -133,9 +137,9 @@ export async function readOrder(pdfjsLib, data) {
     const stop = stops.length ? Math.min(...stops) : height;
     const body = words.filter((w) => w.top >= top && w.top < stop - 2 && w.x0 < right);
     const mid = (w) => (w.top + w.bottom) / 2;
-    const anchors = body.filter((w) => /^\d+$/.test(w.text) && ncol[1] - 9 <= (w.x0 + w.x1) / 2 && (w.x0 + w.x1) / 2 <= ncol[2] + 9)
+    const anchors = body.filter((w) => ROWNO_RE.test(w.text) && ncol[1] - 9 <= (w.x0 + w.x1) / 2 && (w.x0 + w.x1) / 2 <= ncol[2] + 9)
       .sort((p, q) => mid(p) - mid(q));
-    const groups = new Map(anchors.map((a) => [a, { y: mid(a), n: parseInt(a.text, 10), ws: [] }]));
+    const groups = new Map(anchors.map((a) => [a, { y: mid(a), n: /^\d+$/.test(a.text) ? parseInt(a.text, 10) : a.text.toUpperCase(), ws: [] }]));
     const headings = [];
     for (const w of body) {
       if (groups.has(w)) continue;
@@ -158,7 +162,7 @@ export async function readOrder(pdfjsLib, data) {
         const f = assign(w, cols);
         cells[f] = cells[f] ? cells[f] + " " + w.text : w.text;
       }
-      const w_ = toCm(num(cells.w)), h_ = toCm(num(cells.h));
+      const w_ = half(toCm(num(cells.w))), h_ = half(toCm(num(cells.h)));
       if (w_ == null && h_ == null) continue;
       let heading = "";
       for (const h of headingList) if (h.y < g.y) heading = h.t;
