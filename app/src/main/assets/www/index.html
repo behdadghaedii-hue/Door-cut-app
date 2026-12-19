@@ -65,6 +65,10 @@ details.card summary{cursor:pointer;font-weight:800}
 .ot.full{grid-template-rows:1fr;font-size:19px}
 .no.dark{background:#000;color:#fff}
 .no em{display:block;font-style:normal;font-size:10px;margin-top:3px}
+.no{display:grid;grid-template-rows:2fr 1fr;place-items:stretch}
+.no .nn{display:grid;place-content:center;text-align:center}
+.no .md{display:grid;place-items:center;font-size:13px;background:#fff;color:#000;border-top:1px solid #000}
+.no.dark .md{background:#fff;color:#000}
 .dbl{display:grid;grid-template-columns:1fr 1fr;padding:0}
 .dbl span{display:grid;place-items:center;position:relative}
 .dbl span+span{background:#9ec2ec;border-left:1px solid #6d8fb8}
@@ -128,6 +132,7 @@ details.card summary{cursor:pointer;font-weight:800}
           <label for="r_small_min">لنگه کوچیک حداقل</label><input id="r_small_min" inputmode="decimal">
           <label for="r_stock_trim">لنگه انبار حداکثر چقدر بریده بشه</label><input id="r_stock_trim" inputmode="decimal">
           <label for="r_dark_type">TYPE با شماره تیره</label><input id="r_dark_type" inputmode="numeric">
+          <label for="r_mdf_w">MDF: کم از عرض فریم</label><input id="r_mdf_w" inputmode="decimal">
         </div>
         <p class="meta">بین «سینگل تا» و «دبل‌دور از»، درب و فریم با همون عدد «سینگل تا» حساب میشه.</p>
         <div class="row2"><button class="ghost" id="rulesReset" type="button">برگشت به پیش‌فرض</button></div>
@@ -156,6 +161,7 @@ details.card summary{cursor:pointer;font-weight:800}
           <span><i class="sw" style="background:var(--frm)"></i>پایین FRM</span>
           <span>ستون راست: بالا OR (دیوار)، پایین TYPE</span>
           <span><i class="sw" style="background:#000"></i>شماره تیره = TYPE 64، کل ستون راست = OR</span>
+          <span>زیر شماره: عدد MDF (عرض فریم منهای 11.2)</span>
           <span><i class="sw" style="background:#9ec2ec"></i>دبل‌دور: لنگه اصلی | لنگه کوچیک (S = از انبار)</span>
         </div>
       </div>
@@ -262,9 +268,11 @@ function renderBlocks() {
     const b = document.createElement("div");
     b.className = "blk" + (r.type_out == null || r.w == null || r.h == null || r.w > r.h ? " flag" : "");
     b.tabIndex = 0; b.setAttribute("role", "button"); b.setAttribute("aria-label", `درب ${r.n}، برای ویرایش بزن`);
-    const no = cell("no" + (dark ? " dark" : ""), String(r.n));
+    const no = document.createElement("div"); no.className = "no" + (dark ? " dark" : "");
+    const nn = cell("nn", String(r.n));
     const note = [r.kind === "double" ? "DBL" : "", r.part].filter(Boolean).join(" ");
-    if (note) { const em = document.createElement("em"); em.textContent = note; no.appendChild(em); }
+    if (note) { const em = document.createElement("em"); em.textContent = note; nn.appendChild(em); }
+    no.append(nn, cell("md", fmt(r.mdf)));
     b.appendChild(no);
     b.append(cell("v org", fmt(r.w)), cell("v org", fmt(r.h)));
     const ot = document.createElement("div"); ot.className = "ot" + (dark ? " full" : "");
@@ -314,7 +322,7 @@ function editor(r, blk) {
   return ed;
 }
 
-const DBL_KEYS = ["single_max", "double_min", "dbl_door_w", "main_normal", "main_min", "small_min", "stock_trim", "dark_type"];
+const DBL_KEYS = ["single_max", "double_min", "dbl_door_w", "main_normal", "main_min", "small_min", "stock_trim", "dark_type", "mdf_w"];
 function fillRules() {
   $("r_door_w").value = fmt(S.door_w); $("r_door_h").value = fmt(S.door_h);
   $("r_frame_w").value = fmt(S.frame_w); $("r_frame_h").value = fmt(S.frame_h);

@@ -14,6 +14,7 @@ export const DEFAULTS = {
   small_min: 17,        // small leaf never under this
   stock_trim: 10,       // a stock small leaf may be cut down by at most this much
   dark_type: 64,        // this TYPE: dark NO. cell and OR over the whole column
+  mdf_w: -11.2,         // MDF strip on the frame = calculated FRM width - 11.2
 };
 
 const HEADER_KEYS = {
@@ -225,6 +226,7 @@ export function calcRow(r, s) {
     r.door_w = r1(W + s.door_w);
     r.frm_w = r1(W + s.frame_w);
   }
+  r.mdf = r.frm_w == null ? null : r1(r.frm_w + s.mdf_w);
   r.type_out = r.type != null && r.type !== "" ? r.type
     : (r.minutes == null ? null : (s.type_by_minutes[String(r.minutes)] ?? null));
   return r;
@@ -393,21 +395,25 @@ export async function makeSheet(PDFLib, info, bl, s, sourceName = "") {
         box(pg, xo, ybot, cw[3], half, TYPE);
         centre(pg, b.type_out == null ? "?" : fmt(b.type_out), xo, ybot, cw[3], half, BOLD, 14);
       }
-      // NO. cell (dark for TYPE 64)
-      box(pg, bx, ybot, cw[0], bh, dark ? BLACK : null);
+      // NO. cell: top 2/3 number (dark for TYPE 64), bottom 1/3 MDF width (FRM width - 11.2)
+      const mh = bh / 3, nh = bh - mh, ny = ybot + mh;
+      box(pg, bx, ny, cw[0], nh, dark ? BLACK : null);
       const ink = dark ? WHITE : BLACK;
       const no = String(b.n);
       const note = [b.kind === "double" ? "DBL" : "", b.part].filter(Boolean).join(" ");
       if (note) {
-        centre(pg, no, bx, ybot + 7, cw[0], bh - 7, BOLD, fit(no, BOLD, 30, cw[0] - 6), ink);
-        const ns2 = fit(note, BOLD, 8, cw[0] - 3);
-        pg.drawText(note, { x: bx + (cw[0] - BOLD.widthOfTextAtSize(note, ns2)) / 2, y: ybot + 4, size: ns2, font: BOLD, color: ink });
-      } else centre(pg, no, bx, ybot, cw[0], bh, BOLD, fit(no, BOLD, 30, cw[0] - 6), ink);
+        centre(pg, no, bx, ny + 6, cw[0], nh - 6, BOLD, fit(no, BOLD, 26, cw[0] - 6), ink);
+        const ns2 = fit(note, BOLD, 7.5, cw[0] - 3);
+        pg.drawText(note, { x: bx + (cw[0] - BOLD.widthOfTextAtSize(note, ns2)) / 2, y: ny + 3, size: ns2, font: BOLD, color: ink });
+      } else centre(pg, no, bx, ny, cw[0], nh, BOLD, fit(no, BOLD, 28, cw[0] - 6), ink);
+      box(pg, bx, ybot, cw[0], mh, null);
+      const md = fmt(b.mdf);
+      centre(pg, md, bx, ybot, cw[0], mh, BOLD, fit(md, BOLD, 12, cw[0] - 4));
       pg.drawRectangle({ x: bx, y: ybot, width: bw, height: bh, borderColor: BLACK, borderWidth: 2 });
       pg.drawLine({ start: { x: xw, y: ybot }, end: { x: xw, y: btop }, thickness: 2, color: BLACK });
     });
     const fy = MB + footH - 11;
-    const l1 = `ROWS: ORG / DOOR (blue) / FRM (orange)    RIGHT: OR top, TYPE bottom    DARK NO. = TYPE ${fmt(s.dark_type)} (whole column = OR)`
+    const l1 = `NO. cell: number, MDF = FRM W ${signed(s.mdf_w)} under it    ROWS: ORG / DOOR (blue) / FRM (orange)    RIGHT: OR top, TYPE bottom    DARK NO. = TYPE ${fmt(s.dark_type)} (whole column = OR)`
       + (nDouble ? "    DBL: DOOR W = MAIN | SMALL  (S = small leaf from stock)" : "");
     pg.drawText(l1, { x: (PW - BOLD.widthOfTextAtSize(l1, fit(l1, BOLD, 8, usable))) / 2, y: fy, size: fit(l1, BOLD, 8, usable), font: BOLD });
     const l2 = `DOOR = W ${signed(s.door_w)} / H ${signed(s.door_h)}   (W ${fmt(s.single_max)}-${fmt(s.double_min)}: as ${fmt(s.single_max)})   `
