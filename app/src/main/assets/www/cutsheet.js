@@ -8,7 +8,7 @@ export const DEFAULTS = {
   // single / double door (cm)
   single_max: 105,      // up to this original width: single door
   double_min: 110,      // from this original width: double door (between: calculated as single_max)
-  dbl_door_w: -15,      // double door: total door width = W - 15 (frame rule unchanged)
+  dbl_door_w: -15,      // double door: total door width = FRAME width - 15 (frame = W - 2)
   main_normal: 90,      // main leaf normally
   main_min: 88,         // main leaf may go down to this to fit a stock small leaf
   small_min: 17,        // small leaf never under this
@@ -168,8 +168,10 @@ export async function readOrder(pdfjsLib, data) {
       let heading = "";
       for (const h of headingList) if (h.y < g.y) heading = h.t;
       const extra = cells.extra || "";
+      // fire time: "90", "90 min", "90MIN" in the TIME column, else EXTERA text, group heading or the order name
       let minutes = num(cells.minutes);
-      if (minutes == null) { const m = extra.match(MIN_RE) || heading.match(MIN_RE); minutes = m ? parseFloat(m[1]) : null; }
+      if (minutes == null && cells.minutes) { const m = String(cells.minutes).match(/(\d{2,3})/); minutes = m ? parseFloat(m[1]) : null; }
+      if (minutes == null) { const m = extra.match(MIN_RE) || heading.match(MIN_RE) || String((info && info.name) || "").match(MIN_RE); minutes = m ? parseFloat(m[1]) : null; }
       let wall = num(cells.wall), wallSrc = "WALL column";
       if (wall == null) { const m = extra.match(WALL_RE); if (m) { wall = parseFloat(m[1] || m[2]); wallSrc = "EXTERA text"; } }
       if (wall == null && info && info.wall_size) { wall = parseFloat(info.wall_size); wallSrc = "form default"; }
@@ -215,9 +217,9 @@ export function calcRow(r, s) {
   if (W == null) { r.door_w = null; r.frm_w = null; }
   else if (W >= s.double_min) {
     r.kind = "double";
-    r.total = r1(W + s.dbl_door_w);
-    r.door_w = r.total;
     r.frm_w = r1(W + s.frame_w);
+    r.total = r1(r.frm_w + s.dbl_door_w);   // double door: first the frame (W - 2), then frame - 15
+    r.door_w = r.total;
   } else if (W > s.single_max) {
     r.kind = "clamp";
     r.door_w = r1(s.single_max + s.door_w);
@@ -413,11 +415,11 @@ export async function makeSheet(PDFLib, info, bl, s, sourceName = "") {
       pg.drawLine({ start: { x: xw, y: ybot }, end: { x: xw, y: btop }, thickness: 2, color: BLACK });
     });
     const fy = MB + footH - 11;
-    const l1 = `NO. cell: number, MDF = FRM W ${signed(s.mdf_w)} under it    ROWS: ORG / DOOR (blue) / FRM (orange)    RIGHT: OR top, TYPE bottom    DARK NO. = TYPE ${fmt(s.dark_type)} (whole column = OR)`
-      + (nDouble ? "    DBL: DOOR W = MAIN | SMALL  (S = small leaf from stock)" : "");
+    const l1 = `NO. + MDF (FRM W ${signed(s.mdf_w)})   ORG / DOOR / FRM   OR / TYPE   DARK NO. = TYPE ${fmt(s.dark_type)}`
+      + (nDouble ? "   DBL: MAIN | SMALL (S = stock)" : "");
     pg.drawText(l1, { x: (PW - BOLD.widthOfTextAtSize(l1, fit(l1, BOLD, 8, usable))) / 2, y: fy, size: fit(l1, BOLD, 8, usable), font: BOLD });
     const l2 = `DOOR = W ${signed(s.door_w)} / H ${signed(s.door_h)}   (W ${fmt(s.single_max)}-${fmt(s.double_min)}: as ${fmt(s.single_max)})   `
-      + `DOUBLE from W ${fmt(s.double_min)}: W ${signed(s.dbl_door_w)}   FRM = W ${signed(s.frame_w)} / H ${signed(s.frame_h)}   (cm)   source: ${sourceName}`;
+      + `DOUBLE from W ${fmt(s.double_min)}: FRM W ${signed(s.dbl_door_w)}   FRM = W ${signed(s.frame_w)} / H ${signed(s.frame_h)}   (cm)   source: ${sourceName}`;
     pg.drawText(l2, { x: (PW - REG.widthOfTextAtSize(l2, fit(l2, REG, 7.5, usable))) / 2, y: fy - 11, size: fit(l2, REG, 7.5, usable), font: REG });
   }
   return doc.save();
